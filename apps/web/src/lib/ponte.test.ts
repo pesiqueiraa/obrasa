@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tokenConfere, urlDoIbge } from "./ponte";
+import { ORIGEM_RECEITA, tokenConfere, urlDoIbge, urlNaOrigem } from "./ponte";
 
 const TOKEN = "x".repeat(40);
 
@@ -24,5 +24,13 @@ describe("ponte do IBGE", () => {
     expect(urlDoIbge(["v3", "a/b"], "")).toBeNull();
     expect(urlDoIbge(["@evil.com"], "")).toBeNull();
     expect(urlDoIbge(["v3", "%2e%2e"], "")).toBeNull();
+  });
+
+  it("monta a URL da Receita e não sai da pasta de dados", () => {
+    expect(urlNaOrigem(ORIGEM_RECEITA, ["arrecadacao-estado.csv"], "")?.href).toBe(
+      "https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv",
+    );
+    expect(urlNaOrigem(ORIGEM_RECEITA, ["..", "pt-br"], "")).toBeNull();
+    expect(urlNaOrigem(ORIGEM_RECEITA, ["%2e%2e", "pt-br"], "")).toBeNull();
   });
 });

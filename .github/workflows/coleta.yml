@@ -29,9 +29,11 @@ jobs:
     timeout-minutes: 30
     environment: producao
     env:
-      # A API do IBGE recusa conexões de fora do Brasil: os pedidos a ela passam pela
-      # ponte em São Paulo (apps/web/src/lib/ponte.ts, docs/06). Sem as duas, vai direto.
+      # A API do IBGE recusa conexões de fora do Brasil e a Receita derruba as do GitHub:
+      # os pedidos a elas passam pela ponte em São Paulo (apps/web/src/lib/ponte.ts, docs/06).
+      # Sem a URL da ponte da origem ou sem o token, vai direto.
       IBGE_PONTE_URL: ${{ vars.IBGE_PONTE_URL }}
+      RECEITA_PONTE_URL: ${{ vars.RECEITA_PONTE_URL }}
       IBGE_PONTE_TOKEN: ${{ secrets.IBGE_PONTE_TOKEN }}
     steps:
       - uses: actions/checkout@v7

@@ -241,7 +241,7 @@ GET https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rgf?an_exercicio=2026&in_
 GET https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv
 ```
 
-Status `ok` (testado em 07/11/2026). CSV em ISO-8859-1, separado por `;`, com quebra de linha CRLF. Uma linha por ano, mês (nome por extenso: `Janeiro`…) e UF; uma coluna por tributo, em reais correntes. Começa em jan/2000; em 07/11/2026 ia até set/2026 (cerca de 2,4 MB). O site responde 403 a HEAD, mas 200 ao GET. Coletor: `pipelines/sources/receita.py`; job: `pipelines/jobs/arrecadacao.py` (só grava quando o hash do arquivo muda).
+Status `ok` (testado em 07/11/2026). CSV em ISO-8859-1, separado por `;`, com quebra de linha CRLF. Uma linha por ano, mês (nome por extenso: `Janeiro`…) e UF; uma coluna por tributo, em reais correntes. Começa em jan/2000; em 07/11/2026 ia até set/2026 (cerca de 2,4 MB). O site responde 403 a HEAD, mas 200 ao GET. Desde 12/11/2026 derruba a conexão vinda do GitHub Actions; a coleta passa pela ponte em São Paulo ([06](06-arquitetura.md)). Coletor: `pipelines/sources/receita.py`; job: `pipelines/jobs/arrecadacao.py` (só grava quando o hash do arquivo muda).
 
 - **A série começa em jan/2013.** Antes disso o arquivo não traz as receitas previdenciárias (só ago a out/2005), e o total teria uma quebra de cerca de R$ 25 bilhões por mês.
 - **Três formatos de número** (conferidos de 2003 a set/2026): inteiro (`231`), vírgula decimal (`133165371,2`, às vezes com 3 casas) e, em jun/2023 e mai/2024, ponto de milhar (`1.753.289.168`, `226.708.856,85`). Qualquer outro formato faz a leitura falhar. Em 2001 e 2002 a vírgula separa milhar (`47,953,915`).

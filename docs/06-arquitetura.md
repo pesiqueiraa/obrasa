@@ -237,6 +237,11 @@ A esteira roda sem ninguém olhando; duas peças dizem quando algo precisa de um
   URL do IBGE. Fechada por padrão: só responde com o token `PONTE_IBGE_TOKEN`, só GET e só
   para essa API. Sem `IBGE_PONTE_URL` e `IBGE_PONTE_TOKEN` (máquina local), a coleta vai
   direto ao IBGE.
+- **Ponte da Receita (`/api/ponte-receita`):** desde 12/11/2026 a Receita Federal derruba a
+  conexão do GitHub Actions ao arquivo de arrecadação (`Connection reset by peer`), que abre
+  normalmente de dentro do Brasil. Mesma função, mesmas regras e mesmo token da ponte do
+  IBGE, só para `https://www.gov.br/receitafederal/dados/`. Liga com a variável
+  `RECEITA_PONTE_URL` do repositório; sem ela, a coleta vai direto à Receita.
 - **Reportes de erro (`/reportar-erro`, migração `20261113000000_reportes.sql`):** o site
   só chama a função `registra_reporte`; não lê nem altera a tabela `reportes`. Não guarda
   nome, e-mail nem IP. Contra spam: campo isca e tempo mínimo no formulário, e no banco

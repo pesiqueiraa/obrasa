@@ -13,29 +13,40 @@ from pipelines.models import RawResponse
 USER_AGENT = "oBrasa/0.1 (dados publicos; +https://github.com/)"
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
-# A API do IBGE recusa conexões de fora do Brasil, e o GitHub Actions roda nos EUA. Com
-# IBGE_PONTE_URL e IBGE_PONTE_TOKEN definidas, os pedidos a ela passam pela ponte em São
-# Paulo (apps/web/src/lib/ponte.ts), que repassa o corpo sem mudar. A resposta bruta
-# guarda a URL do IBGE, nunca a da ponte. Sem as variáveis (máquina local), vai direto.
+# A API do IBGE recusa conexões de fora do Brasil, e o GitHub Actions roda nos EUA; a Receita
+# Federal derruba a conexão ao arquivo de arrecadação vindo de lá (desde 12/11/2026). Com
+# IBGE_PONTE_TOKEN e a URL da ponte da origem definidas, os pedidos a ela passam pela ponte em
+# São Paulo (apps/web/src/lib/ponte.ts), que repassa o corpo sem mudar. A resposta bruta
+# guarda a URL da fonte, nunca a da ponte. Sem as variáveis (máquina local), vai direto.
 ORIGEM_IBGE = "https://servicodados.ibge.gov.br/api/"
+ORIGEM_RECEITA = "https://www.gov.br/receitafederal/dados/"
+PONTES = {ORIGEM_IBGE: "IBGE_PONTE_URL", ORIGEM_RECEITA: "RECEITA_PONTE_URL"}
+
+Pontes = dict[str, tuple[str, str]]  # origem -> (URL da ponte terminada em /, token)
 
 
-def ponte_ibge() -> tuple[str, str] | None:
-    url = os.environ.get("IBGE_PONTE_URL", "").strip()
+def pontes() -> Pontes:
     token = os.environ.get("IBGE_PONTE_TOKEN", "").strip()
-    return (url.rstrip("/") + "/", token) if url and token else None
+    saida: Pontes = {}
+    for origem, variavel in PONTES.items():
+        url = os.environ.get(variavel, "").strip()
+        if url and token:
+            saida[origem] = (url.rstrip("/") + "/", token)
+    return saida
 
 
-def destino(url: str, ponte: tuple[str, str] | None) -> tuple[str, dict[str, str]]:
-    """URL a pedir e cabeçalhos extras: pela ponte só quando a URL é da API do IBGE."""
-    if ponte and url.startswith(ORIGEM_IBGE):
-        return ponte[0] + url[len(ORIGEM_IBGE) :], {"x-ponte-token": ponte[1]}
+def destino(url: str, pontes: Pontes) -> tuple[str, dict[str, str]]:
+    """URL a pedir e cabeçalhos extras: pela ponte só quando a URL é de uma origem com ponte."""
+    for origem, (base, token) in pontes.items():
+        if url.startswith(origem):
+            return base + url[len(origem) :], {"x-ponte-token": token}
     return url, {}
 
 
-def url_de_origem(pedida: str, ponte: tuple[str, str] | None) -> str:
-    if ponte and pedida.startswith(ponte[0]):
-        return ORIGEM_IBGE + pedida[len(ponte[0]) :]
+def url_de_origem(pedida: str, pontes: Pontes) -> str:
+    for origem, (base, _) in pontes.items():
+        if pedida.startswith(base):
+            return origem + pedida[len(base) :]
     return pedida
 
 
@@ -84,7 +95,7 @@ def request(
         timeout=httpx.Timeout(timeout, connect=min(15.0, timeout)),
         headers={"User-Agent": USER_AGENT},
     )
-    ponte = ponte_ibge()
+    ponte = pontes()
     url, extras = destino(url, ponte)
     if extras:
         headers = {**(headers or {}), **extras}
