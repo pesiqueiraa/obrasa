@@ -574,10 +574,10 @@ class Foto(_Strict):
 
     @model_validator(mode="after")
     def _check(self) -> Foto:
-        if not self.arquivo.startswith("File:") or "oficial" not in self.arquivo.lower():
-            raise ValueError(
-                f"foto {self.arquivo}: use um arquivo do Commons com 'oficial' no título"
-            )
+        # Retrato oficial: 'oficial' no título ou a categoria "Official portraits of …" no
+        # Commons, que só dá para conferir na fonte (jobs/governos.confere_fotos).
+        if not self.arquivo.startswith("File:"):
+            raise ValueError(f"foto {self.arquivo}: use um arquivo do Commons (File:…)")
         return self
 
 

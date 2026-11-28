@@ -82,9 +82,11 @@ mandatos:
     rotulo: Bolsonaro
     plano: {ano: 2018, sq_candidato: "280000614517"}
     foto:
-      arquivo: "File:2019-01-10 Retrato Oficial do Presidente da República - Jair Messias Bolsonaro.jpg"
-      licenca: "CC BY 3.0 br"
-      autor: "Alan Santos/ PR"
+      # O retrato de 10/01/2019 (Alan Santos/PR) foi apagado do Commons em 21/11/2026 por
+      # licença (CC BY-NC). Este é da categoria "Official portraits of Jair Bolsonaro".
+      arquivo: "File:Jair Bolsonaro 2019 Portrait (3x4 cropped).jpg"
+      licenca: "CC BY 2.0"
+      autor: "Isac Nóbrega/PR"
     inicio: 2019-01-01
     provas: [*art82]
   - slug: lula-3

@@ -135,6 +135,14 @@ def confere_fotos(g: Governos, arquivos: dict[str, commons.Arquivo]) -> list[str
             motivos.append(f"{m.slug}: licença no Commons é {a.licenca!r}, não {m.foto.licenca!r}")
         elif m.foto.autor not in a.autor:
             motivos.append(f"{m.slug}: autor no Commons é {a.autor!r}, não {m.foto.autor!r}")
+        elif (
+            "oficial" not in a.titulo.lower()
+            and f"Category:Official portraits of {m.presidente}" not in a.categorias
+        ):
+            motivos.append(
+                f"{m.slug}: {a.titulo} sem 'oficial' no título e fora da categoria "
+                f"'Official portraits of {m.presidente}' no Commons"
+            )
     return motivos
 
 
