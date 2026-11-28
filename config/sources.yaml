@@ -256,7 +256,9 @@ series:
   - id: bcb_sgs_24363
     source_id: bcb_sgs
     codigo_externo: "24363"
-    referencia: {periodo: 2019-12-01, valor: "96.42287", lido_em: 2026-11-02}
+    # O BC revisou dez/2019 de 96.42287 (lido em 02/11/2026) para 96.40211; conferido na
+    # API do SGS em 28/11/2026.
+    referencia: {periodo: 2019-12-01, valor: "96.40211", lido_em: 2026-11-28}
     na_fonte:
       nome: "Índice de Atividade Econômica do Banco Central - IBC-Br"
       unidade: "Índice"
