@@ -4,6 +4,7 @@ Fixture com a resposta real da página de histórico de metas do Banco Central, 
 """
 
 import dataclasses
+import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -227,6 +228,23 @@ def test_foto_ausente_reprova(g):
     arq = g.mandatos[-1].foto.arquivo
     sem = {k: v for k, v in FOTOS.items() if k != arq}
     assert governos.confere_fotos(g, sem) == [f"lula-3: {arq} não está no Commons"]
+
+
+def test_foto_sem_oficial_no_titulo_precisa_da_categoria_de_retrato_oficial(g):
+    m = next(m for m in g.mandatos if m.slug == "bolsonaro")
+    assert "oficial" not in m.foto.arquivo.lower()
+    fora = {**FOTOS, m.foto.arquivo: dataclasses.replace(FOTOS[m.foto.arquivo], categorias=())}
+    assert governos.confere_fotos(g, fora) == [
+        f"bolsonaro: {m.foto.arquivo} sem 'oficial' no título e fora da categoria "
+        "'Official portraits of Jair Bolsonaro' no Commons"
+    ]
+
+
+def test_resposta_do_commons_cortada_reprova():
+    corpo = json.loads((FIXTURES / "commons_retratos.json").read_bytes())
+    corpo["continue"] = {"clcontinue": "x", "continue": "||"}
+    with pytest.raises(ValidationError, match="incompleta"):
+        commons.parse(json.dumps(corpo).encode())
 
 
 def test_miniatura_sem_rastreio():

@@ -28,12 +28,14 @@ class Arquivo:
     pagina: str
     licenca: str
     autor: str
+    categorias: tuple[str, ...] = ()
 
 
 def fetch(arquivos: list[str]) -> RawResponse:
     params = {
         "action": "query",
-        "prop": "imageinfo",
+        "prop": "imageinfo|categories",
+        "cllimit": "max",
         "iiprop": "url|extmetadata",
         "iiurlwidth": str(LARGURA),
         "format": "json",
@@ -50,9 +52,13 @@ def _texto(meta: dict, chave: str) -> str:
 def parse(body: bytes) -> dict[str, Arquivo]:
     """{título do arquivo: metadados}. Arquivo ausente no Commons fica fora do dicionário."""
     try:
-        paginas = json.loads(body)["query"]["pages"].values()
+        dados = json.loads(body)
+        paginas = dados["query"]["pages"].values()
     except (ValueError, KeyError) as exc:
         raise ValidationError(f"Commons: resposta sem query.pages ({exc})") from exc
+    if "continue" in dados:
+        # categorias cortadas: a conferência do retrato oficial ficaria incompleta
+        raise ValidationError("Commons: resposta incompleta (continue)")
     saida: dict[str, Arquivo] = {}
     for p in paginas:
         if "missing" in p or not p.get("imageinfo"):
@@ -71,5 +77,6 @@ def parse(body: bytes) -> dict[str, Arquivo]:
             pagina=info["descriptionurl"],
             licenca=_texto(meta, "LicenseShortName"),
             autor=_texto(meta, "Artist"),
+            categorias=tuple(c["title"] for c in p.get("categories", [])),
         )
     return saida
