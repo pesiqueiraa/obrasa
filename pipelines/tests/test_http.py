@@ -121,3 +121,16 @@ def test_sem_url_da_ponte_da_receita_vai_direto(monkeypatch):
     url = "https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv"
     assert http.destino(url, http.pontes()) == (url, {})
 
+
+def test_429_espera_o_retry_after_da_fonte():
+    esperas = []
+    client = client_with(
+        [
+            httpx.Response(429, headers={"retry-after": "30"}),
+            httpx.Response(429, headers={"retry-after": "9999"}),
+            httpx.Response(200, content=JSON, headers={"content-type": "application/json"}),
+        ]
+    )
+    raw = http.get("wikimedia_commons", "https://example.test", client=client, sleep=esperas.append)
+    assert raw.body == JSON
+    assert esperas == [30, http.ESPERA_MAXIMA]

@@ -10,8 +10,10 @@ import httpx
 
 from pipelines.models import RawResponse
 
-USER_AGENT = "oBrasa/0.1 (dados publicos; +https://github.com/)"
+# A política do Wikimedia pede um contato no User-Agent; sem ele o Commons responde 429.
+USER_AGENT = "oBrasa/0.1 (dados publicos; +https://github.com/pesiqueiraa/obrasa)"
 RETRY_STATUS = {429, 500, 502, 503, 504}
+ESPERA_MAXIMA = 120  # segundos; Retry-After maior que isso não vale a espera do job
 
 # A API do IBGE recusa conexões de fora do Brasil, e o GitHub Actions roda nos EUA; a Receita
 # Federal derruba a conexão ao arquivo de arrecadação vindo de lá (desde 12/11/2026). Com
@@ -48,6 +50,14 @@ def url_de_origem(pedida: str, pontes: Pontes) -> str:
         if pedida.startswith(base):
             return origem + pedida[len(base) :]
     return pedida
+
+
+def espera(response: httpx.Response, attempt: int) -> float:
+    """Segundos até a próxima tentativa: o Retry-After da fonte (em segundos), se houver."""
+    pedido = response.headers.get("retry-after", "").strip()
+    if pedido.isdigit():
+        return min(max(int(pedido), 2**attempt), ESPERA_MAXIMA)
+    return 2**attempt
 
 
 def get(
@@ -107,7 +117,7 @@ def request(
                     method, url, params=params, content=content, headers=headers
                 )
                 if response.status_code in RETRY_STATUS and attempt < attempts:
-                    sleep(2**attempt)
+                    sleep(espera(response, attempt))
                     continue
                 response.raise_for_status()
                 is_json = "json" in response.headers.get("content-type", "")
