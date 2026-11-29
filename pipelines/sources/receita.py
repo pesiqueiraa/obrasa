@@ -55,7 +55,9 @@ _MILHAR_COM_PONTO = re.compile(r"-?\d{1,3}(\.\d{3})+(,\d+)?")
 
 
 def fetch(url: str) -> RawResponse:
-    return http.get(SOURCE_ID, url)
+    # CSV, não JSON: sem expect_json=False o cliente baixaria o arquivo 4 vezes, esperando
+    # 4, 8 e 16 s entre elas, à procura de um JSON que nunca vem.
+    return http.get(SOURCE_ID, url, expect_json=False)
 
 
 def numero(texto: str, onde: str) -> Decimal:
