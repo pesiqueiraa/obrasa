@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -70,18 +71,49 @@ class LocalRawStore:
         return (self.root / ref.removeprefix("local://")).read_bytes()
 
 
+# Erros passageiros do Storage (503 do Supabase; 520 e 522 do Cloudflare na frente dele, vistos
+# em 28/11/2026). Repetir é seguro: o caminho leva o hash do conteúdo, então um envio que
+# chegou a gravar volta como "Duplicate" na tentativa seguinte.
+STORAGE_RETRY = {429, 500, 502, 503, 504, 520, 522, 524}
+
+
 class SupabaseRawStore:
-    def __init__(self, url: str, service_key: str, bucket: str = "raw") -> None:
+    def __init__(
+        self,
+        url: str,
+        service_key: str,
+        bucket: str = "raw",
+        *,
+        tentativas: int = 4,
+        sleep=time.sleep,
+    ) -> None:
         self.base = url.rstrip("/")
         self.bucket = bucket
         self.headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
+        self.tentativas = tentativas
+        self.sleep = sleep
+
+    def _post(
+        self, client: httpx.Client, path: str, body: bytes, content_type: str
+    ) -> httpx.Response:
+        for tentativa in range(1, self.tentativas + 1):
+            try:
+                response = client.post(
+                    f"{self.base}/storage/v1/object/{self.bucket}/{path}",
+                    content=body,
+                    headers={**self.headers, "Content-Type": content_type, "x-upsert": "false"},
+                )
+            except httpx.TransportError:
+                if tentativa == self.tentativas:
+                    raise
+            else:
+                if response.status_code not in STORAGE_RETRY or tentativa == self.tentativas:
+                    return response
+            self.sleep(2**tentativa)
+        raise AssertionError("inalcançável")
 
     def _upload(self, client: httpx.Client, path: str, body: bytes, content_type: str) -> None:
-        response = client.post(
-            f"{self.base}/storage/v1/object/{self.bucket}/{path}",
-            content=body,
-            headers={**self.headers, "Content-Type": content_type, "x-upsert": "false"},
-        )
+        response = self._post(client, path, body, content_type)
         if response.status_code >= 400 and '"Duplicate"' in response.text:
             # O caminho leva o horário (segundo) e o hash do conteúdo: se já existe, é o mesmo
             # arquivo, gravado por outra coleta no mesmo segundo (ex.: períodos de uma tabela
