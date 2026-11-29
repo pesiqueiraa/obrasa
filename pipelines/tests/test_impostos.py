@@ -162,3 +162,27 @@ def test_marco_sem_artigo_falha():
             url="https://www.planalto.gov.br/x",
             dispositivos=["urn:lex:br:federal:lei:2025-11-26;15270!art2"],
         )
+
+
+def test_csv_da_receita_e_baixado_uma_vez(monkeypatch):
+    import httpx
+
+    from pipelines import http
+
+    pedidos = []
+
+    def responde(request):
+        pedidos.append(request)
+        return httpx.Response(200, content=b"ANO;MES", headers={"content-type": "text/csv"})
+
+    original = http.request
+    monkeypatch.setattr(
+        http,
+        "request",
+        lambda *a, **k: original(
+            *a, **k, client=httpx.Client(transport=httpx.MockTransport(responde)), sleep=None
+        ),
+    )
+    raw = receita.fetch("https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv")
+    assert raw.body == b"ANO;MES"
+    assert len(pedidos) == 1
