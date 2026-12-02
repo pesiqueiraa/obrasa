@@ -65,6 +65,25 @@ def test_prefixo_sem_declaracao_e_iso_8859_1():
     assert it[0].titulo == "Educação básica"
 
 
+@pytest.mark.parametrize(
+    ("texto", "mes"),
+    [
+        ("Ter, 01 Dez 2026 22:06:43 -0200", 12),
+        ("Seg, 02 Fev 2026 08:00:00 -0300", 2),
+        ("Qua, 15 Abr 2026 08:00:00 -0300", 4),
+        ("Sex, 01 Mai 2026 08:00:00 -0300", 5),
+        ("Dom, 09 Ago 2026 08:00:00 -0300", 8),
+        ("Qui, 10 Set 2026 08:00:00 -0300", 9),
+        ("Sáb, 10 Out 2026 08:00:00 -0300", 10),
+        ("Sex, 27 Nov 2026 22:06:43 -0200", 11),
+        ("Tue, 01 Dec 2026 22:06:43 -0200", 12),
+    ],
+)
+def test_pubdate_com_mes_em_portugues(texto, mes):
+    d = rss._data(texto)
+    assert d is not None and d.month == mes and d.tzinfo is not None
+
+
 def test_atom_e_feed_invalido():
     atom = (
         b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>T</title>'

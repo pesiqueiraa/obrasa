@@ -140,10 +140,18 @@ def corta(s: str, limite: int) -> str | None:
     return corte + "…"
 
 
+# O UOL escreve o mês do pubDate em português ("Ter, 01 Dez 2026 22:06:43 -0200"). O RFC 822
+# só conhece os nomes em inglês: em novembro passava por acaso (Nov), em 01/12/2026 todo item
+# do UOL ficou sem data e o job Notícias falhou a cada execução. O dia da semana é ignorado.
+_MESES_PT = {"fev": "Feb", "abr": "Apr", "mai": "May", "ago": "Aug", "set": "Sep",
+             "out": "Oct", "dez": "Dec"}  # fmt: skip
+_MES_PT = re.compile(r"(?<=\d )(" + "|".join(_MESES_PT) + r")(?= \d{4})", re.IGNORECASE)
+
+
 def _data(s: str | None) -> datetime | None:
     if not s:
         return None
-    s = s.strip()
+    s = _MES_PT.sub(lambda m: _MESES_PT[m[1].lower()], s.strip())
     try:
         d = parsedate_to_datetime(s)  # RSS: RFC 822
     except (TypeError, ValueError):
