@@ -81,3 +81,35 @@ def test_storage_falha_depois_das_tentativas_e_erro_de_cliente_nao_repete():
     with pytest.raises(RuntimeError, match="400"):
         store._upload(client, "x.bin", b"corpo", "text/csv")
     assert len(pedidos) == 1
+
+
+def _raw(corpo: bytes, hora: int):
+    from datetime import UTC, datetime
+
+    from pipelines.models import RawResponse
+
+    return RawResponse(
+        "bcb_sgs", "https://x", corpo, "application/json", datetime(2026, 12, 6, hora, tzinfo=UTC)
+    )
+
+
+def test_resposta_igual_em_outra_coleta_cai_no_mesmo_caminho(tmp_path):
+    """O Storage encheu em 05/12/2026 com a mesma resposta regravada a cada execução."""
+    import json
+
+    from pipelines.raw_store import LocalRawStore, object_path
+
+    caminho, digest = object_path(_raw(b"[1]", 10), "sgs_433")
+    assert caminho == f"bcb_sgs/sgs_433_{digest[:12]}.json"
+    assert object_path(_raw(b"[1]", 18), "sgs_433")[0] == caminho
+    assert object_path(_raw(b"[2]", 18), "sgs_433")[0] != caminho
+
+    store = LocalRawStore(tmp_path)
+    ref = store.save(_raw(b"[1]", 10), "sgs_433")
+    assert store.save(_raw(b"[1]", 18), "sgs_433") == ref
+    assert [p.name for p in sorted(tmp_path.rglob("*")) if p.is_file()] == [
+        f"sgs_433_{digest[:12]}.json",
+        f"sgs_433_{digest[:12]}.json.meta.json",
+    ]
+    # O .meta.json fica com a data da primeira coleta.
+    assert json.loads(store.read(ref + ".meta.json"))["fetched_at"].startswith("2026-12-06T10")

@@ -385,7 +385,7 @@ GET https://api.gdeltproject.org/api/v2/doc/doc?query=(inflação OR IPCA) sourc
 - Valores aceitos em `sourcecountry` e `sourcelang`: `confirmar`.
 
 **RSS dos veículos** (`ok`, testado em 02/11/2026):
-- Lista em `config/noticias.yaml` com nome, domínio, endereço do feed e critério de inclusão. Coletor: `pipelines/sources/rss.py`; job: `pipelines/jobs/noticias.py`, a cada 30 minutos (`.github/workflows/noticias.yml`).
+- Lista em `config/noticias.yaml` com nome, domínio, endereço do feed e critério de inclusão. Coletor: `pipelines/sources/rss.py`; job: `pipelines/jobs/noticias.py`, às 10h e às 18h de Brasília (`.github/workflows/noticias.yml`). O feed bruto não é guardado; cada matéria leva o endereço do feed e o SHA-256 da resposta.
 - 16 veículos com feed respondendo 200 e permitido pelo `robots.txt` para o agente "oBrasa". O coletor confere o `robots.txt` antes de cada coleta e não segue redirecionamento.
 - Fora da lista em 02/11/2026: CNN Brasil (o feed redireciona para `admin.cnnbrasil.com.br`, cujo `robots.txt` bloqueia tudo) e Correio Braziliense (o endereço do feed devolve HTML).
 - Formatos tratados: links de contagem de cliques da Folha (`redir.folha.com.br/...*https://...`, usa-se o destino), prefixos XML sem declaração (Revista Oeste), feed sem declaração XML em ISO-8859-1 (UOL, `rss.uol.com.br/feed/noticias.xml`; `economia.xml` devolve HTML e `politica.xml` dá 404), parâmetros de rastreamento (`utm_*`, `at_*`) e conteúdo publicitário (`especial-publicitario`), que fica de fora.

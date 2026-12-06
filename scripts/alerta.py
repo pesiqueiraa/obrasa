@@ -54,8 +54,21 @@ def erros_de(falhas: Path | None) -> list[str]:
     return []
 
 
+# O que muda a cada execução sem o problema mudar: o caminho datado e o hash de uma resposta
+# bruta, e o identificador do pedido numa resposta de erro. Com isso no texto, a assinatura
+# mudava toda vez e cada execução comentava na issue (30 comentários em 06/12/2026).
+_VARIAVEL = re.compile(
+    r"\d{4}/\d{2}/\d{2}/\d{6}Z_"  # pasta e horário no caminho antigo do bruto
+    r"|_[0-9a-f]{12}(?=\.\w)"  # hash do conteúdo no nome do arquivo
+    r"|\breq_\w+"  # identificador de pedido
+    r"|\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})?"  # data e hora ISO
+)
+
+
 def assinatura(erros: list[str]) -> str:
-    return hashlib.sha256("\n".join(sorted(erros)).encode()).hexdigest()[:16]
+    """Mesmo problema, mesma assinatura, ainda que horário e hash dos arquivos mudem."""
+    normal = sorted(_VARIAVEL.sub("", e) for e in erros)
+    return hashlib.sha256("\n".join(normal).encode()).hexdigest()[:16]
 
 
 def anterior_falhou(run: Gh) -> bool:

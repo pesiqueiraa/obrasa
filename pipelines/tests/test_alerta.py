@@ -117,3 +117,23 @@ def test_alerta_imediato_abre_na_primeira_falha(tmp_path, monkeypatch):
     monkeypatch.setenv("ALERTA_IMEDIATO", "1")
     g = GhFalso(anterior="success")
     assert alerta.alerta("auditoria", "failure", _falhas(tmp_path, ["x"]), run=g) == "aberta"
+
+
+def test_mesma_falha_com_outro_horario_e_hash_no_caminho_nao_notifica(tmp_path):
+    """06/12/2026: o caminho datado do bruto mudava a cada execução e cada uma comentava."""
+    erro = (
+        "notícias uol: falha ao gravar rss_veiculos/2026/12/06/{}_uol_feed_{}.bin no Storage: 402"
+    )
+    antes = [erro.format("131737Z", "97d69d7511c0")]
+    depois = [erro.format("134737Z", "2aac02fdaded")]
+    body = alerta.corpo("noticias", antes, "x", alerta.datetime.now(alerta.UTC))
+    g = GhFalso([{"number": 7, "title": "Alerta: noticias", "body": body}])
+    assert alerta.alerta("noticias", "failure", _falhas(tmp_path, depois), run=g) == "atualizada"
+    assert g.acoes() == [["issue", "edit"]]
+    # Sem horário no caminho (formato atual), só o hash muda.
+    assert alerta.assinatura(["x: bcb_sgs/sgs_433_540656f19548.json: 402"]) == alerta.assinatura(
+        ["x: bcb_sgs/sgs_433_61a53485fef3.json: 402"]
+    )
+    # Outra série ou outro código de erro continua sendo novidade.
+    assert alerta.assinatura(["bcb_sgs_433: 500"]) != alerta.assinatura(["bcb_sgs_1619: 500"])
+    assert alerta.assinatura(["bcb_sgs_433: 500"]) != alerta.assinatura(["bcb_sgs_433: 502"])

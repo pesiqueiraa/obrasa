@@ -1,19 +1,20 @@
 name: Notícias
 
-# Feeds RSS dos veículos de config/noticias.yaml a cada 30 minutos (docs/06 pede 15; 30
-# reduz a carga nos sites dos veículos). Só título, link, veículo, data e trecho curto
-# (regra 7). A falha de um feed vira erro no relatório e o job falha, mas os demais
-# feeds são gravados. A falha abre uma issue "Alerta" (scripts/alerta.py); falhas
-# repetidas com os mesmos erros não notificam de novo.
+# Feeds RSS dos veículos de config/noticias.yaml duas vezes por dia, às 10h e às 18h de
+# Brasília (13h e 21h UTC). Só título, link, veículo, data e trecho curto (regra 7); o
+# feed bruto não é guardado. A falha de um feed vira aviso e os demais são gravados; o
+# job só falha quando mais da metade dos feeds falha. A falha abre uma issue "Alerta"
+# (scripts/alerta.py); falhas repetidas com os mesmos erros não notificam de novo.
 
 on:
   # O agendador principal é o pg_cron do Supabase (supabase/migrations/20261114000000_agendador.sql),
-  # que dispara workflow_dispatch com origem=agendador a cada 30 minutos: o cron do GitHub
+  # que dispara workflow_dispatch com origem=agendador nos mesmos horários
+  # (supabase/migrations/20261206000000_noticias_duas_vezes_ao_dia.sql): o cron do GitHub
   # descartou cerca de 9 em cada 10 horários entre 03/11 e 06/11/2026. Este cron fica como
   # reserva; o `concurrency` abaixo impede duas coletas ao mesmo tempo.
   schedule:
-    # Minutos fora do pico (:00 e :30 lotam e o GitHub pode descartar execuções).
-    - cron: "17,47 * * * *"
+    # 10h03 e 18h03 de Brasília. Minuto fora do pico (:00 lota e o GitHub pode descartar).
+    - cron: "3 13,21 * * *"
   workflow_dispatch:
     inputs:
       origem:
@@ -49,9 +50,8 @@ jobs:
       - name: Coleta, classifica e grava
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          RAW_STORE: supabase
+          # Notícias não gravam resposta bruta (pipelines/jobs/noticias.py): sem Storage.
+          RAW_STORE: local
         run: uv run python -m pipelines.run noticias
       - name: Alerta (abre, atualiza ou fecha a issue do job)
         if: always()
