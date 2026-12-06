@@ -1,0 +1,17 @@
+# Erros conhecidos que dependem de uma fonte, não do nosso código (pipelines/pendencias.py).
+#
+# Enquanto a pendência vale, o erro com exatamente este texto vira aviso: o job não fica
+# vermelho todo dia pelo mesmo motivo, e um erro novo volta a chamar atenção. A trava que
+# gerou o erro continua valendo: o dado recusado não entra no banco. Passou de `ate`, ou
+# o texto do erro mudou (outro número, outro cargo), volta a ser erro.
+#
+#   erro:   texto exato da linha "ERRO: ..." do job
+#   motivo: por que depende da fonte
+#   ate:    último dia em que vale (AAAA-MM-DD); revisar e renovar à mão
+
+pendencias:
+  - erro: "eleições: eleitos ≠ vagas: DEPUTADO FEDERAL: 505 eleitos, 513 vagas"
+    motivo: >-
+      O arquivo de candidatos do TSE traz 505 deputados federais eleitos, 8 a menos que as
+      513 vagas, desde 18/11/2026. A diferença é o tamanho da bancada do Amapá.
+    ate: 2027-01-15

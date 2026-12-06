@@ -23,7 +23,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pipelines import config, db, raw_store
+from pipelines import config, db, pendencias, raw_store
 from pipelines.jobs import (
     agenda,
     arrecadacao,
@@ -112,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
     with db.connect() as conn:
         try:
             report = JOBS[args.job](conn, store, registry)
+            # Erro conhecido que depende da fonte vira aviso até o prazo (config/pendencias.yaml).
+            pendencias.aplica(report, pendencias.load(), iniciado_em.date())
         except Exception as exc:  # registra a execução antes de propagar
             db.grava_execucao(conn, args.job, iniciado_em, [f"{args.job}: {exc}"], [], [])
             raise
