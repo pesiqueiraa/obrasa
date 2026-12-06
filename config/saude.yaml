@@ -14,3 +14,12 @@ jobs:
   auditar: {horas: 27, workflow: auditoria.yml}  # diário, 0h37 UTC
 
 noticia_mais_recente_horas: 36
+
+# Limites do plano gratuito do Supabase (pipelines/jobs/cota.py, no job `atrasos`): passou
+# de alerta_pct de um deles, o job falha e abre o alerta. Acima de 100% o Supabase
+# restringe o projeto inteiro, como em 05/12/2026. Conferir os limites no painel
+# (Settings > Usage) se o plano mudar.
+cotas:
+  storage_mb: 1024
+  banco_mb: 500
+  alerta_pct: 70

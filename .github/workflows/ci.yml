@@ -70,7 +70,9 @@ jobs:
           # Versão fixa: "latest" consulta a API do GitHub e falha quando estoura o limite.
           version: 2.121.0
       - name: Aplica as migrações num banco limpo
-        run: supabase db start
+        # Uma segunda tentativa: em 06/12/2026 o contêiner não subiu porque a porta 55322
+        # ainda estava ocupada no runner ("address already in use").
+        run: supabase db start || (supabase stop --no-backup; sleep 5; supabase db start)
       - name: Lint do schema
         run: supabase db lint --level warning
       - uses: astral-sh/setup-uv@v10.4.0

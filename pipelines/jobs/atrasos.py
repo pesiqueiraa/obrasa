@@ -21,6 +21,7 @@ import psycopg
 
 from pipelines import config
 from pipelines.config import Registry
+from pipelines.jobs import cota
 from pipelines.jobs.report import Report
 
 log = logging.getLogger(__name__)
@@ -156,4 +157,5 @@ def run(conn: psycopg.Connection, store, registry: Registry, today: date | None 
         log.info(
             "%d indicadores e mapas por estado em dia em %s", len(registry.indicators), _fmt(hoje)
         )
-    return report
+    # Mesmo job diário: uso do Storage e do banco perto do limite do plano gratuito.
+    return report.merge(cota.run(conn))

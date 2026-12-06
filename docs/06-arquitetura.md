@@ -221,13 +221,22 @@ A esteira roda sem ninguém olhando; duas peças dizem quando algo precisa de um
 - **Alerta por issue (`scripts/alerta.py`):** último passo dos quatro workflows
   agendados. Primeira falha: nada (fonte fora do ar por algumas horas se resolve sozinha,
   e o site continua com o último valor validado). Falhou também na execução anterior e não
-  há issue aberta: abre "Alerta: <job>" com os erros, o link da execução e, na coleta, o
-  diagnóstico do investigador de falhas, que roda sozinho quando a coleta falha. Falhou de
+  há issue aberta: abre "Alerta: <job>" com os erros e o link da execução (o investigador de
+  falhas não roda mais sozinho desde 06/12/2026, para não gerar gasto com API). Falhou de
   novo com os mesmos erros: só atualiza a issue, sem notificar. Erros diferentes: comenta.
   Voltou a funcionar: comenta e fecha. Auditoria e backup (`ALERTA_IMEDIATO=1`) abrem na
   primeira falha. A comparação dos erros ignora o que muda a cada execução sem o problema
   mudar (horário e hash no caminho de um arquivo, identificador de pedido): a mesma falha
   repetida vira uma issue, não um comentário por execução.
+- **Pendência conhecida (`config/pendencias.yaml`, `pipelines/pendencias.py`):** erro que
+  depende da fonte, listado com o texto exato, o motivo e uma data-limite, vira aviso até
+  essa data. A trava que recusou o dado continua valendo; muda só se o job conta como
+  falha. Texto diferente ou prazo vencido volta a ser erro.
+- **Vigia de cota (`pipelines/jobs/cota.py`, no job `atrasos`):** todo dia mede o Storage e
+  o banco (`cota.uso()`) contra os limites do plano gratuito em `config/saude.yaml`. Acima
+  de 70%, o job falha e abre o alerta. Em 05/12/2026 o Storage passou do limite e o
+  Supabase restringiu o projeto inteiro; `scripts/limpa_brutos.py` mostra o uso por fonte
+  e apaga o que o banco não cita.
 - **Descrição que muda só de forma** (maiúscula, acento, pontuação) passa com aviso no log
   (`pipelines/metadados.py`); mudança de palavra, número ou unidade para a série.
 

@@ -12,6 +12,11 @@ updates:
     schedule: { interval: weekly, day: monday }
     groups:
       web: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # typescript-eslint ainda não aceita o TypeScript 7 ("does not support TS 7.0", CI de
+      # 29/11/2026). Tirar quando aceitar.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
