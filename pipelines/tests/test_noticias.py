@@ -180,3 +180,25 @@ def test_imagem_do_feed_sem_logotipo_nem_pixel():
     assert img["b"] == "https://img.com/b.jpg"  # sempre https
     assert img["c"] is None  # a mesma imagem em 3 itens é logotipo, não foto
     assert img["f"] is None  # logotipo e pixel de contagem ficam de fora
+
+
+def test_feed_bruto_nao_e_guardado_e_a_origem_leva_o_hash():
+    import hashlib
+
+    from pipelines.jobs.noticias import origem
+    from pipelines.models import RawResponse
+
+    raw = RawResponse("rss_veiculos", "https://g1.globo.com/rss/g1/", RSS, "text/xml",
+                      datetime(2026, 12, 6, 13, tzinfo=UTC))  # fmt: skip
+    assert origem(raw) == f"https://g1.globo.com/rss/g1/#sha256={hashlib.sha256(RSS).hexdigest()}"
+
+
+def test_falha_de_feed_so_derruba_o_job_quando_passa_da_metade():
+    from pipelines.jobs.noticias import separa_falhas
+
+    assert separa_falhas([], 16) == ([], [])
+    assert separa_falhas(["notícias uol: 403"], 16) == ([], ["notícias uol: 403"])
+    oito = [f"notícias v{i}: fora" for i in range(8)]
+    assert separa_falhas(oito, 16) == ([], oito)
+    nove = [*oito, "notícias v8: fora"]
+    assert separa_falhas(nove, 16) == (nove, [])

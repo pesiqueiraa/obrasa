@@ -1,13 +1,20 @@
 """Job de notícias: feeds RSS dos veículos de config/noticias.yaml, separados por tema.
 
-Para cada feed: confere o robots.txt, baixa (sem seguir redirecionamento), guarda a
-resposta bruta, lê título, link, data e trecho curto (regra 7) e classifica o tema por
-termos públicos, sem IA. Matéria sem tema, fora da janela de dias ou com data no futuro
-não é guardada. A falha de um feed não impede os demais; vira erro no relatório.
+Para cada feed: confere o robots.txt, baixa (sem seguir redirecionamento), lê título,
+link, data e trecho curto (regra 7) e classifica o tema por termos públicos, sem IA.
+Matéria sem tema, fora da janela de dias ou com data no futuro não é guardada.
+
+O feed bruto não é guardado: eram cerca de 125 MB por dia no Storage e nada o relê (a
+auditoria confere números, e notícia não é número). `raw_object` leva o endereço do feed
+e o SHA-256 da resposta de onde a matéria saiu.
+
+A falha de um feed não impede os demais e vira aviso; o job só falha quando mais da
+metade dos feeds falha (aí o problema é nosso ou geral, não de um veículo).
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import unicodedata
@@ -19,6 +26,7 @@ import psycopg
 from pipelines import config, db
 from pipelines.config import Noticias, Registry
 from pipelines.jobs.report import Report
+from pipelines.models import RawResponse
 from pipelines.raw_store import RawStore
 from pipelines.sources import rss
 
@@ -97,6 +105,16 @@ def _reclassifica(conn: psycopg.Connection, cl: Classificador) -> tuple[int, int
     return mudou, apagou
 
 
+def origem(raw: RawResponse) -> str:
+    """De onde a matéria saiu, no lugar do caminho de um arquivo guardado."""
+    return f"{raw.url}#sha256={hashlib.sha256(raw.body).hexdigest()}"
+
+
+def separa_falhas(falhas: list[str], feeds: int) -> tuple[list[str], list[str]]:
+    """(erros, avisos): falha de até metade dos feeds é aviso; de mais da metade, erro."""
+    return (falhas, []) if len(falhas) * 2 > feeds else ([], falhas)
+
+
 def run(
     conn: psycopg.Connection,
     store: RawStore,
@@ -119,6 +137,7 @@ def run(
 
     novos: dict[str, int] = defaultdict(int)
     iguais: dict[str, int] = defaultdict(int)
+    falhas: list[str] = []
     for v in cfg.veiculos:
         for feed in v.feeds:
             try:
@@ -126,11 +145,11 @@ def run(
                     report.warnings.append(f"{v.id}: robots.txt não permite {feed}; pulado")
                     continue
                 raw = rss.fetch(feed)
-                objeto = store.save(raw, f"{v.id}_feed")
+                objeto = origem(raw)
                 itens = rss.parse(raw.body, v.dominio, cfg.trecho_max, raw.content_type)
             except Exception as exc:
                 log.exception("feed %s falhou", feed)
-                report.errors.append(f"notícias {v.id}: {exc}")
+                falhas.append(f"notícias {v.id}: {exc}")
                 continue
             linhas = []
             for it in itens:
@@ -162,6 +181,9 @@ def run(
                     else:
                         iguais[dono_id] += 1
 
+    erros, avisos = separa_falhas(falhas, sum(len(v.feeds) for v in cfg.veiculos))
+    report.errors += erros
+    report.warnings += avisos
     for v in cfg.veiculos:
         if novos[v.id] or iguais[v.id]:
             report.summaries.append(

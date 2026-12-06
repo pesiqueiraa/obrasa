@@ -1,8 +1,9 @@
 """Armazenamento das respostas brutas, antes de qualquer transformação (docs/06).
 
-Cada resposta vira dois objetos: o corpo exatamente como veio da fonte e um
-`.meta.json` com URL, data da coleta, tipo de conteúdo e hash SHA-256.
-O caminho devolvido por `save` vai para `observations.raw_object`.
+Cada resposta diferente vira dois objetos: o corpo exatamente como veio da fonte e um
+`.meta.json` com URL, data da primeira coleta, tipo de conteúdo e hash SHA-256. Resposta
+igual a uma já guardada não é gravada de novo. O caminho devolvido por `save` vai para
+`observations.raw_object`. Os feeds de notícias não passam por aqui (pipelines/jobs/noticias.py).
 
 * SupabaseRawStore: bucket privado `raw` do Supabase Storage (produção e local).
 * LocalRawStore: pasta no disco, para desenvolvimento sem Supabase e testes.
@@ -32,10 +33,13 @@ class RawStore(Protocol):
 
 
 def object_path(raw: RawResponse, name: str) -> tuple[str, str]:
+    """Caminho só pela fonte, pelo nome e pelo hash do conteúdo, sem horário: a mesma
+    resposta coletada de novo cai no mesmo caminho e não ocupa espaço outra vez (o Storage
+    encheu em 05/12/2026 com a mesma resposta regravada a cada execução). A data de cada
+    coleta fica no banco (`collected_at`); o `.meta.json` guarda a da primeira."""
     digest = hashlib.sha256(raw.body).hexdigest()
-    ts = raw.fetched_at.strftime("%Y/%m/%d/%H%M%SZ")
     ext = "json" if "json" in raw.content_type else "bin"
-    return f"{raw.source_id}/{ts}_{name}_{digest[:12]}.{ext}", digest
+    return f"{raw.source_id}/{name}_{digest[:12]}.{ext}", digest
 
 
 def _meta(raw: RawResponse, digest: str) -> bytes:
@@ -61,8 +65,9 @@ class LocalRawStore:
         path, digest = object_path(raw, name)
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(raw.body)
-        target.with_name(target.name + ".meta.json").write_bytes(_meta(raw, digest))
+        if not target.exists():  # como no Storage: a primeira gravação fica
+            target.write_bytes(raw.body)
+            target.with_name(target.name + ".meta.json").write_bytes(_meta(raw, digest))
         return f"local://{path}"
 
     def read(self, ref: str) -> bytes:
@@ -115,9 +120,8 @@ class SupabaseRawStore:
     def _upload(self, client: httpx.Client, path: str, body: bytes, content_type: str) -> None:
         response = self._post(client, path, body, content_type)
         if response.status_code >= 400 and '"Duplicate"' in response.text:
-            # O caminho leva o horário (segundo) e o hash do conteúdo: se já existe, é o mesmo
-            # arquivo, gravado por outra coleta no mesmo segundo (ex.: períodos de uma tabela
-            # pedidos por dois grupos de séries). Nada a fazer.
+            # O caminho leva o hash do conteúdo: se já existe, é a mesma resposta, guardada
+            # por uma coleta anterior. Nada a fazer.
             return
         if response.status_code >= 400:
             raise RuntimeError(

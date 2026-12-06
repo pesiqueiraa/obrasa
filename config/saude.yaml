@@ -9,8 +9,8 @@
 
 jobs:
   todos: {horas: 27, workflow: coleta.yml}       # diário, 13h UTC
-  noticias: {horas: 3, workflow: noticias.yml}   # a cada 30 minutos
+  noticias: {horas: 18, workflow: noticias.yml}  # 13h03 e 21h03 UTC (até 16 h entre duas)
   atrasos: {horas: 27, workflow: atrasos.yml}    # diário, 23h23 UTC
   auditar: {horas: 27, workflow: auditoria.yml}  # diário, 0h37 UTC
 
-noticia_mais_recente_horas: 24
+noticia_mais_recente_horas: 36

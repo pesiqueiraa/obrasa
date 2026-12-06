@@ -36,9 +36,9 @@ flowchart LR
 | Camada | Escolha | Motivo |
 |---|---|---|
 | Coleta e transformação | Python 3.12, `httpx`, `pandas` ou `polars`, `pydantic` | Ecossistema maduro para dados públicos brasileiros |
-| Agendamento | GitHub Actions no MVP; as notícias, a cada 30 min, disparadas pelo `pg_cron` do Supabase (o cron do GitHub descartou ~9 em 10 horários em nov/2026); Prefect ou Dagster quando passar de ~30 jobs | Começa grátis e simples |
+| Agendamento | GitHub Actions no MVP; as notícias, duas vezes por dia (10h e 18h de Brasília), disparadas pelo `pg_cron` do Supabase (o cron do GitHub descartou ~9 em 10 horários em nov/2026); Prefect ou Dagster quando passar de ~30 jobs | Começa grátis e simples |
 | Banco | Postgres no Supabase, com `pgvector` | Relacional, com busca vetorial para notícias, e já conectado ao projeto |
-| Respostas brutas | Supabase Storage (ou S3), em JSON ou CSV com hash | Rastreabilidade e reprocessamento |
+| Respostas brutas | Supabase Storage (ou S3), em JSON ou CSV com hash; cada resposta diferente é guardada uma vez, e os feeds de notícias não são guardados | Rastreabilidade e reprocessamento, dentro do plano gratuito |
 | Histórico analítico | Parquet + DuckDB | Consultas rápidas em séries longas sem pesar o Postgres |
 | Web | Next.js (App Router), renderização estática com revalidação | Rápido no celular e bom para SEO |
 | Componentes de interface | `@carbon/react` com tema próprio | Base do [DESIGN.md](../DESIGN.md); open source (Apache 2.0) |
@@ -225,7 +225,9 @@ A esteira roda sem ninguém olhando; duas peças dizem quando algo precisa de um
   diagnóstico do investigador de falhas, que roda sozinho quando a coleta falha. Falhou de
   novo com os mesmos erros: só atualiza a issue, sem notificar. Erros diferentes: comenta.
   Voltou a funcionar: comenta e fecha. Auditoria e backup (`ALERTA_IMEDIATO=1`) abrem na
-  primeira falha. Um feed fora do ar a cada 30 minutos vira uma issue, não 48 e-mails por dia.
+  primeira falha. A comparação dos erros ignora o que muda a cada execução sem o problema
+  mudar (horário e hash no caminho de um arquivo, identificador de pedido): a mesma falha
+  repetida vira uma issue, não um comentário por execução.
 - **Descrição que muda só de forma** (maiúscula, acento, pontuação) passa com aviso no log
   (`pipelines/metadados.py`); mudança de palavra, número ou unidade para a série.
 
@@ -250,7 +252,7 @@ A esteira roda sem ninguém olhando; duas peças dizem quando algo precisa de um
   a contagem: o repositório é público e o texto do reporte não é.
 - **Cópia de segurança (`pipelines/backup.py`, `backup.yml`):** toda semana, dump do
   schema `public` e as respostas brutas novas vão para o Cloudflare R2, fora do Supabase.
-  Ficam as últimas 12 semanas de dump; as respostas brutas nunca são apagadas (o caminho
+  Ficam as últimas 12 semanas de dump; as respostas brutas nunca são apagadas do R2 (o caminho
   leva o hash, então cada arquivo é copiado uma vez e conferido contra o hash do nome). O
   restauro é testado a cada cópia: o dump volta do R2, é restaurado num Postgres vazio e
   cada tabela precisa ter as linhas contadas antes do dump. Passo a passo da conta em
